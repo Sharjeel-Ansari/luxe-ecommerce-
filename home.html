@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Home</title>
+</head>
+<body>
+
+<h1>Featured Products</h1>
+
+{% for product in featured_products %}
+    <h3>{{ product.name }}</h3>
+    <p>{{ product.price }}</p>
+{% empty %}
+    <p>No featured products available</p>
+{% endfor %}
+
+</body>
+</html>

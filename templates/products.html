@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}Shop — LUXE{% endblock %}
+{% block content %}
+<div class="container page">
+  <div style="display:flex;align-items:center;gap:1rem;flex-wrap:wrap;margin-bottom:2rem;">
+    <h1 class="section-title" style="margin-bottom:0;">All <span>Products</span></h1>
+    <div style="margin-left:auto;display:flex;gap:0.7rem;flex-wrap:wrap;align-items:center;">
+      <input type="text" id="search-input" placeholder="Search products..." style="width:220px;" oninput="debounceSearch()">
+      <select id="category-filter" onchange="loadProducts()">
+        <option value="">All Categories</option>
+      </select>
+    </div>
+  </div>
+  <div id="products-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:1.2rem;">
+    <div class="spinner"></div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const IMGS = {
+  'Wireless Headphones':'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=400',
+  'Smart Watch':'https://images.unsplash.com/photo-1546868871-7041f2a55e12?w=400',
+  'Leather Jacket':'https://images.unsplash.com/photo-1551028719-00167b16eac5?w=400',
+  'Running Shoes':'https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=400',
+  'Coffee Maker':'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?w=400',
+  'Yoga Mat':'https://images.unsplash.com/photo-1601925228008-f8a10e7f6b7c?w=400',
+  'default':'https://images.unsplash.com/photo-1491553895911-0055eca6402d?w=400'
+};
+function getImg(p){if(p.image)return p.image;if(IMGS[p.name])return IMGS[p.name];return IMGS['default'];}
+let searchTimer;
+function debounceSearch(){clearTimeout(searchTimer);searchTimer=setTimeout(loadProducts,400);}
+async function init(){
+  const params=new URLSearchParams(window.location.search);
+  await loadCategories(params.get('category'));
+  loadProducts();
+}
+async function loadCategories(selected){
+  try{
+    const cats=await api.categories();
+    const sel=document.getElementById('category-filter');
+    cats.forEach(c=>{
+      const opt=document.createElement('option');
+      opt.value=c.id;opt.textContent=c.name;
+      if(String(c.id)===String(selected))opt.selected=true;
+      sel.appendChild(opt);
+    });
+  }catch(e){}
+}
+async function loadProducts(){
+  const search=document.getElementById('search-input').value;
+  const cat=document.getElementById('category-filter').value;
+  let q=[];
+  if(search)q.push('search='+encodeURIComponent(search));
+  if(cat)q.push('category='+cat);
+  const grid=document.getElementById('products-grid');
+  grid.innerHTML='<div class="spinner"></div>';
+  try{
+    const products=await api.products(q.join('&'));
+    if(!products.length){grid.innerHTML='<div class="empty-state"><div class="icon">🔍</div><h3>No products found</h3></div>';return;}
+    grid.innerHTML=products.map(p=>`
+      <div class="card product-card" onclick="window.location='/product/${p.id}/'">
+        <div style="height:200px;overflow:hidden;">
+          <img src="${getImg(p)}" alt="${p.name}" style="width:100%;height:100%;object-fit:cover;transition:transform 0.3s;" onmouseover="this.style.transform='scale(1.05)'" onmouseout="this.style.transform='scale(1)'">
+        </div>
+        <div class="card-body">
+          <div class="product-category">${p.category_name||'General'}</div>
+          <div class="product-name">${p.name}</div>
+          <div style="font-size:0.82rem;color:var(--text2);margin:0.3rem 0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;">${p.description}</div>
+          <div class="product-footer">
+            <span class="product-price">$${parseFloat(p.price).toFixed(2)}</span>
+            <button class="btn btn-primary btn-sm" onclick="event.stopPropagation();addToCart(${p.id})">Add</button>
+          </div>
+          <div style="font-size:0.78rem;color:${p.stock>0?'var(--success)':'var(--danger)'};margin-top:0.5rem;">
+            ${p.stock>0?'✓ '+p.stock+' in stock':'✕ Out of stock'}
+          </div>
+        </div>
+      </div>`).join('');
+  }catch(e){grid.innerHTML='<p style="color:var(--text2)">Failed to load.</p>';}
+}
+async function addToCart(id){
+  try{await api.addToCart({product_id:id,quantity:1});showToast('Added!');updateCartCount();}
+  catch(e){showToast('Failed','error');}
+}
+init();
+</script>
+{% endblock %}

@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}My Orders — LUXE{% endblock %}
+{% block content %}
+<div class="container page">
+  <h1 class="section-title">My <span>Orders</span></h1>
+  <div id="success-msg"></div>
+  <div id="orders-content"><div class="spinner"></div></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+async function init() {
+  const user = getUser();
+  if (!user) { window.location.href = '/login/'; return; }
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('success')) {
+    document.getElementById('success-msg').innerHTML = `<div class="alert alert-success">🎉 Order #${params.get('success')} placed successfully! Thank you for your purchase.</div>`;
+  }
+  try {
+    const orders = await api.orders();
+    const el = document.getElementById('orders-content');
+    if (!orders.length) {
+      el.innerHTML = '<div class="empty-state"><div class="icon">📋</div><h3>No orders yet</h3><p>Your orders will appear here once you make a purchase.</p><a href="/products/" class="btn btn-primary" style="margin-top:1rem;">Start Shopping</a></div>';
+      return;
+    }
+    el.innerHTML = orders.map(o => `
+      <div class="card" style="margin-bottom:1.2rem;">
+        <div class="card-body" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;">
+          <div>
+            <div style="font-weight:600;margin-bottom:0.3rem;">Order #${o.id}</div>
+            <div style="font-size:0.82rem;color:var(--text2);">${new Date(o.created_at).toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric'})}</div>
+          </div>
+          <div style="text-align:center;">
+            <div style="font-size:0.82rem;color:var(--text2);margin-bottom:0.3rem;">Status</div>
+            <span class="status-badge status-${o.status}">${o.status.charAt(0).toUpperCase()+o.status.slice(1)}</span>
+          </div>
+          <div style="text-align:right;">
+            <div style="font-size:0.82rem;color:var(--text2);margin-bottom:0.3rem;">Total</div>
+            <div style="font-family:'Playfair Display',serif;font-size:1.3rem;font-weight:700;color:var(--accent);">$${parseFloat(o.total_amount).toFixed(2)}</div>
+          </div>
+        </div>
+        <div style="border-top:1px solid var(--border);padding:1rem 1.2rem;">
+          <div style="font-size:0.82rem;color:var(--text2);margin-bottom:0.7rem;">Items: ${o.items.map(i=>`${i.product_name} ×${i.quantity}`).join(', ')}</div>
+          <div style="font-size:0.82rem;color:var(--text2);">📍 ${o.shipping_address}, ${o.shipping_city}, ${o.shipping_country}</div>
+        </div>
+      </div>`).join('');
+  } catch(e) { document.getElementById('orders-content').innerHTML = '<p style="color:var(--text2)">Failed to load orders.</p>'; }
+}
+init();
+</script>
+{% endblock %}

@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}Checkout — LUXE{% endblock %}
+{% block content %}
+<div class="container page">
+  <h1 class="section-title">Check<span>out</span></h1>
+  <div id="checkout-content"><div class="spinner"></div></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+async function init() {
+  const user = getUser();
+  if (!user) { window.location.href = '/login/?next=/checkout/'; return; }
+  try {
+    const [cart, profile] = await Promise.all([api.cart(), api.profile()]);
+    if (!cart.cart_items.length) { window.location.href = '/cart/'; return; }
+    render(cart, profile);
+  } catch(e) { document.getElementById('checkout-content').innerHTML = '<p>Error loading checkout.</p>'; }
+}
+
+function render(cart, profile) {
+  document.getElementById('checkout-content').innerHTML = `
+    <div style="display:grid;grid-template-columns:1fr 360px;gap:2rem;align-items:start;">
+      <div>
+        <div class="card card-body" style="margin-bottom:1.5rem;">
+          <h3 style="font-family:'Playfair Display',serif;margin-bottom:1.2rem;">Shipping Address</h3>
+          <div class="form-group">
+            <label>Street Address</label>
+            <input type="text" id="address" value="${profile.profile?.address||''}" placeholder="123 Main Street" required>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;">
+            <div class="form-group">
+              <label>City</label>
+              <input type="text" id="city" value="${profile.profile?.city||''}" placeholder="New York" required>
+            </div>
+            <div class="form-group">
+              <label>Country</label>
+              <input type="text" id="country" value="${profile.profile?.country||''}" placeholder="United States" required>
+            </div>
+          </div>
+        </div>
+        <div class="card card-body">
+          <h3 style="font-family:'Playfair Display',serif;margin-bottom:1rem;">Payment</h3>
+          <div style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:1rem;color:var(--text2);font-size:0.9rem;">
+            💳 Payment simulation — no real charges will be made
+          </div>
+          <div class="form-group" style="margin-top:1rem;">
+            <label>Card Number</label>
+            <input type="text" placeholder="4242 4242 4242 4242" maxlength="19" oninput="this.value=this.value.replace(/[^0-9]/g,'').replace(/(.{4})/g,'$1 ').trim()">
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;">
+            <div class="form-group"><label>Expiry</label><input type="text" placeholder="MM/YY" maxlength="5"></div>
+            <div class="form-group"><label>CVV</label><input type="text" placeholder="123" maxlength="3"></div>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="card card-body">
+          <h3 style="font-family:'Playfair Display',serif;margin-bottom:1rem;">Order Summary</h3>
+          ${cart.cart_items.map(i => `
+            <div style="display:flex;justify-content:space-between;padding:0.6rem 0;border-bottom:1px solid var(--border);font-size:0.9rem;">
+              <span>${i.product.name} <span style="color:var(--text2);">×${i.quantity}</span></span>
+              <span>$${parseFloat(i.subtotal).toFixed(2)}</span>
+            </div>`).join('')}
+          <div style="display:flex;justify-content:space-between;margin-top:1rem;font-size:1.1rem;font-weight:700;">
+            <span>Total</span><span style="color:var(--accent);">$${parseFloat(cart.total).toFixed(2)}</span>
+          </div>
+          <button class="btn btn-primary btn-lg" style="width:100%;justify-content:center;margin-top:1.5rem;" onclick="placeOrder()">
+            Place Order ✓
+          </button>
+        </div>
+      </div>
+    </div>`;
+}
+
+async function placeOrder() {
+  const address = document.getElementById('address').value.trim();
+  const city = document.getElementById('city').value.trim();
+  const country = document.getElementById('country').value.trim();
+  if (!address || !city || !country) { showToast('Please fill in all shipping fields', 'error'); return; }
+  const btn = document.querySelector('button[onclick="placeOrder()"]');
+  btn.disabled = true; btn.textContent = 'Processing...';
+  try {
+    const order = await api.createOrder({ shipping_address: address, shipping_city: city, shipping_country: country });
+    updateCartCount();
+    window.location.href = `/orders/?success=${order.id}`;
+  } catch(e) {
+    showToast(e.data?.error || 'Order failed', 'error');
+    btn.disabled = false; btn.textContent = 'Place Order ✓';
+  }
+}
+init();
+</script>
+<style>@media(max-width:900px){#checkout-content>div{grid-template-columns:1fr !important;}}</style>
+{% endblock %}

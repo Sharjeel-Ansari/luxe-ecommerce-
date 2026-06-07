@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Product — LUXE{% endblock %}
+{% block content %}
+<div class="container page">
+  <a href="/products/" style="color:var(--text2);text-decoration:none;font-size:0.9rem;">← Back to Shop</a>
+  <div id="product-content" style="margin-top:2rem;">
+    <div class="spinner"></div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const productId = window.location.pathname.split('/').filter(Boolean)[1];
+
+async function loadProduct() {
+  try {
+    const p = await api.product(productId);
+    document.title = p.name + ' — LUXE';
+    document.getElementById('product-content').innerHTML = `
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:3rem;align-items:start;">
+        <div class="card" style="overflow:hidden;">
+          ${p.image_url
+            ? `<img src="${p.image_url}" alt="${p.name}" style="width:100%;aspect-ratio:1;object-fit:cover;">`
+            : `<div style="aspect-ratio:1;background:var(--bg3);display:flex;align-items:center;justify-content:center;font-size:6rem;color:var(--border);">🛍️</div>`}
+        </div>
+        <div>
+          <div style="font-size:0.82rem;color:var(--accent);text-transform:uppercase;letter-spacing:1px;margin-bottom:0.5rem;">${p.category_name||'General'}</div>
+          <h1 style="font-family:'Playfair Display',serif;font-size:2rem;margin-bottom:1rem;">${p.name}</h1>
+          <div style="font-family:'Playfair Display',serif;font-size:2.5rem;font-weight:700;color:var(--accent);margin-bottom:1.5rem;">$${parseFloat(p.price).toFixed(2)}</div>
+          <p style="color:var(--text2);line-height:1.7;margin-bottom:1.5rem;">${p.description}</p>
+          <div style="color:${p.stock>0?'var(--success)':'var(--danger)'};font-size:0.9rem;margin-bottom:1.5rem;">
+            ${p.stock > 0 ? `✓ ${p.stock} items in stock` : '✕ Out of stock'}
+          </div>
+          ${p.stock > 0 ? `
+          <div style="display:flex;align-items:center;gap:1rem;margin-bottom:1.5rem;">
+            <div class="qty-control">
+              <button class="qty-btn" onclick="changeQty(-1)">−</button>
+              <input type="number" class="qty-input" id="qty" value="1" min="1" max="${p.stock}">
+              <button class="qty-btn" onclick="changeQty(1)">+</button>
+            </div>
+          </div>
+          <button class="btn btn-primary btn-lg" onclick="addToCart(${p.id})">🛒 Add to Cart</button>
+          ` : `<button class="btn btn-outline btn-lg" disabled>Out of Stock</button>`}
+        </div>
+      </div>`;
+  } catch(e) {
+    document.getElementById('product-content').innerHTML = '<div class="empty-state"><div class="icon">😕</div><h3>Product not found</h3></div>';
+  }
+}
+
+function changeQty(delta) {
+  const inp = document.getElementById('qty');
+  inp.value = Math.max(1, parseInt(inp.value||1) + delta);
+}
+
+async function addToCart(id) {
+  const qty = parseInt(document.getElementById('qty').value || 1);
+  try {
+    await api.addToCart({ product_id: id, quantity: qty });
+    showToast('Added to cart!');
+    updateCartCount();
+  } catch(e) {
+    const msg = e.data?.error || 'Failed to add to cart';
+    showToast(msg, 'error');
+  }
+}
+
+loadProduct();
+</script>
+<style>
+@media(max-width:768px) {
+  #product-content > div { grid-template-columns:1fr !important; gap:1.5rem !important; }
+}
+</style>
+{% endblock %}

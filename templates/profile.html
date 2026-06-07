@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Profile — LUXE{% endblock %}
+{% block content %}
+<div class="container page">
+  <h1 class="section-title">My <span>Profile</span></h1>
+  <div id="profile-content"><div class="spinner"></div></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+async function init() {
+  const user = getUser();
+  if (!user) { window.location.href = '/login/'; return; }
+  try {
+    const profile = await api.profile();
+    render(profile);
+  } catch(e) {}
+}
+function render(u) {
+  document.getElementById('profile-content').innerHTML = `
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:2rem;align-items:start;">
+      <div class="card card-body">
+        <h3 style="font-family:'Playfair Display',serif;margin-bottom:1.5rem;">Account Info</h3>
+        <div id="profile-error"></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;">
+          <div class="form-group"><label>First Name</label><input id="first_name" value="${u.first_name||''}"></div>
+          <div class="form-group"><label>Last Name</label><input id="last_name" value="${u.last_name||''}"></div>
+        </div>
+        <div class="form-group"><label>Username</label><input value="${u.username}" disabled style="opacity:0.6;"></div>
+        <div class="form-group"><label>Email</label><input id="email" type="email" value="${u.email||''}"></div>
+        <div class="form-group"><label>Phone</label><input id="phone" value="${u.profile?.phone||''}"></div>
+        <div class="form-group"><label>Address</label><textarea id="address">${u.profile?.address||''}</textarea></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;">
+          <div class="form-group"><label>City</label><input id="city" value="${u.profile?.city||''}"></div>
+          <div class="form-group"><label>Country</label><input id="country" value="${u.profile?.country||''}"></div>
+        </div>
+        <button class="btn btn-primary" onclick="saveProfile()">Save Changes</button>
+      </div>
+      <div>
+        <div class="card card-body" style="text-align:center;">
+          <div style="font-size:4rem;margin-bottom:1rem;">👤</div>
+          <h3 style="font-family:'Playfair Display',serif;">${u.first_name||u.username}</h3>
+          <div style="color:var(--text2);font-size:0.9rem;margin-bottom:1.5rem;">${u.email||''}</div>
+          <a href="/orders/" class="btn btn-outline" style="width:100%;justify-content:center;margin-bottom:0.7rem;">View Orders</a>
+          <button class="btn btn-danger btn-sm" style="width:100%;justify-content:center;" onclick="doLogout()">Logout</button>
+        </div>
+      </div>
+    </div>`;
+}
+async function saveProfile() {
+  try {
+    const data = {
+      phone: document.getElementById('phone').value,
+      address: document.getElementById('address').value,
+      city: document.getElementById('city').value,
+      country: document.getElementById('country').value,
+    };
+    const res = await api.updateProfile(data);
+    setUser(res);
+    showToast('Profile updated!');
+  } catch(e) { showToast('Update failed', 'error'); }
+}
+init();
+</script>
+<style>@media(max-width:768px){#profile-content>div{grid-template-columns:1fr !important;}}</style>
+{% endblock %}
